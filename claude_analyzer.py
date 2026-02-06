@@ -16,11 +16,22 @@ class ClaudeAnalyzer:
         self.api_url = "http://212.64.83.115:3333/v1/chat/completions"  # 使用你的 API
         self.model = "claude-sonnet-4-5"
         
-    def analyze_video_content(self, video_info, subtitles=None):
-        """分析视频内容并生成笔记"""
+    def analyze_video_content(self, video_info, subtitles=None, note_style="general"):
+        """分析视频内容并生成笔记
+        
+        Args:
+            video_info: 视频信息
+            subtitles: 字幕内容
+            note_style: 笔记风格
+                - general: 通用笔记（默认）
+                - reference: 资料整理类笔记
+                - tutorial: 项目详细教程笔记
+                - summary: 快速摘要笔记
+                - technical: 技术深度笔记
+        """
         
         # 构建提示词
-        prompt = self._build_prompt(video_info, subtitles)
+        prompt = self._build_prompt(video_info, subtitles, note_style)
         
         # 调用 API
         try:
@@ -30,7 +41,7 @@ class ClaudeAnalyzer:
             print(f"⚠️ API 调用失败: {e}")
             return self._generate_fallback_notes(video_info)
     
-    def _build_prompt(self, video_info, subtitles):
+    def _build_prompt(self, video_info, subtitles, note_style="general"):
         """构建分析提示词"""
         
         # 格式化章节信息
@@ -38,6 +49,17 @@ class ClaudeAnalyzer:
         
         # 格式化字幕
         subtitle_text = subtitles[:5000] if subtitles else "（无字幕内容）"
+        
+        # 根据笔记风格选择模板
+        style_templates = {
+            "general": self._get_general_template(),
+            "reference": self._get_reference_template(),
+            "tutorial": self._get_tutorial_template(),
+            "summary": self._get_summary_template(),
+            "technical": self._get_technical_template()
+        }
+        
+        template = style_templates.get(note_style, style_templates["general"])
         
         prompt = f"""请根据以下视频信息生成一份详细的结构化笔记。
 
@@ -58,7 +80,17 @@ class ClaudeAnalyzer:
 
 ---
 
-请生成包含以下部分的笔记（使用 Markdown 格式）：
+{template}
+
+---
+
+请直接输出 Markdown 格式的笔记内容，不要包含其他说明。
+"""
+        return prompt
+    
+    def _get_general_template(self):
+        """通用笔记模板"""
+        return """请生成包含以下部分的笔记（使用 Markdown 格式）：
 
 ## 1. 内容摘要
 用 3-5 句话概括视频的核心内容。
@@ -85,13 +117,220 @@ class ClaudeAnalyzer:
 - 注意事项
 
 ## 5. 总结
-总结视频的价值和适用场景。
+总结视频的价值和适用场景。"""
+    
+    def _get_reference_template(self):
+        """资料整理类笔记模板"""
+        return """请生成资料整理类笔记（使用 Markdown 格式）：
 
----
+## 📚 资料概览
+- **主题分类**：（如：技术教程/理论知识/工具介绍等）
+- **难度等级**：（初级/中级/高级）
+- **适用人群**：
+- **前置知识**：
 
-请直接输出 Markdown 格式的笔记内容，不要包含其他说明。
-"""
-        return prompt
+## 📋 核心内容整理
+
+### 主要概念
+列出视频中提到的所有重要概念、术语、定义
+
+### 知识点清单
+按主题分类整理：
+- **主题1**
+  - 知识点1
+  - 知识点2
+- **主题2**
+  - 知识点1
+
+### 资源链接
+- 提到的工具/网站/文档链接
+- 相关资料推荐
+
+## 🔑 关键信息提取
+- 重要数据/统计
+- 关键结论
+- 最佳实践
+
+## 📝 学习笔记
+- 需要深入学习的点
+- 疑问和待解决问题
+- 个人理解和总结
+
+## 🎯 实践建议
+- 如何应用这些知识
+- 推荐的学习路径
+- 后续学习资源"""
+    
+    def _get_tutorial_template(self):
+        """项目详细教程笔记模板"""
+        return """请生成项目详细教程笔记（使用 Markdown 格式）：
+
+## 🎯 项目概述
+- **项目名称**：
+- **项目类型**：（Web应用/移动应用/工具/库等）
+- **技术栈**：
+- **难度等级**：
+- **预计时间**：
+
+## 📦 环境准备
+
+### 系统要求
+- 操作系统
+- 软件版本要求
+
+### 依赖安装
+```bash
+# 列出所有需要安装的依赖命令
+```
+
+### 项目初始化
+```bash
+# 项目创建和初始化步骤
+```
+
+## 🔨 详细实现步骤
+
+### 步骤1：[步骤名称]
+**目标**：
+**操作**：
+```code
+# 代码示例
+```
+**说明**：
+**注意事项**：
+
+##
+（重复上述格式）
+
+## 📁 项目结构
+```
+project/
+├── src/
+├── config/
+└── ...
+```
+说明每个目录/文件的作用
+
+## 🔧 配置说明
+- 配置文件位置
+- 重要配置项说明
+- 环境变量设置
+
+## 🧪 测试运行
+```bash
+# 测试命令
+```
+预期结果：
+
+## ⚠️ 常见问题
+1. **问题1**
+   - 原因：
+   - 解决方案：
+
+## 🚀 部署上线
+- 部署步骤
+- 注意事项
+
+## 📚 扩展学习
+- 进阶功能
+- 优化建议
+- 相关资源"""
+    
+    def _get_summary_template(self):
+        """快速摘要笔记模板"""
+        return """请生成快速摘要笔记（使用 Markdown 格式）：
+
+## ⚡ 一句话总结
+用一句话说明视频的核心内容
+
+## 🎯 核心要点（3-5个）
+1. 
+2. 
+3. 
+
+## 💡 关键信息
+- **主要观点**：
+- **重要数据**：
+- **实用技巧**：
+
+## 🔗 相关资源
+- 提到的工具/链接
+
+## ✅ 行动建议
+看完视频后可以立即采取的行动
+
+📌 适用场景
+这个视频适合什么情况下观看/应用"""
+    
+    def _get_technical_template(self):
+        """技术深度笔记模板"""
+        return """请生成技术深度笔记（使用 Markdown 格式）：
+
+## 🔬 技术概览
+- **技术领域**：
+- **核心技术**：
+- **应用场景**：
+
+## 📐 架构设计
+
+### 系统架构
+- 整体架构图（文字描述）
+- 各组件职责
+- 数据流向
+
+### 技术选型
+- 使用的技术/框架
+- 选型理由
+- 优缺点分析
+
+## 💻 核心实现
+
+### 关键算法/逻辑
+```
+伪代码或详细说明
+```
+
+### 数据结构
+- 使用的数据结构
+- 设计考虑
+
+### API设计
+- 接口定义
+- 参数说明
+- 返回值
+
+## ⚙️ 技术细节
+
+### 性能优化
+- 优化点
+- 优化方法
+- 效果对比
+
+### 安全考虑
+- 安全措施
+- 潜在风险
+
+### 错误处理
+- 异常情况
+- 处理策略
+
+## 🧪 测试方案
+- 测试策略
+- 测试用例
+- 边界条件
+
+## 📊 性能指标
+- 关键性能指标
+- 基准测试结果
+
+##层原理
+- 实��细节
+- 最佳实践
+
+## 📚 技术参考
+- 官方文档
+- 相关论文
+- 开源项目"""
     
     def _format_chapters(self, chapters):
         """格式化章节信息"""

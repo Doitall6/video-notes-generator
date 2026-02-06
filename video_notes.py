@@ -210,7 +210,7 @@ class VideoNotesGenerator:
             logger.error(f"处理视频失败 {url}: {e}", exc_info=True)
             return None
     
-    def generate_notes_batch(self, urls: List[str]):
+    def generate_notes_batch(self, urls: List[str], note_style="general"):
         """批量生成视频笔记"""
         logger.info(f"开始批量处理 {len(urls)} 个视频")
         
@@ -223,7 +223,7 @@ class VideoNotesGenerator:
                 
                 # 为每个视频创建子进度条
                 with tqdm(total=100, desc=f"  视频 {i}", leave=False, unit="%") as sub_pbar:
-                    result = self.ges(url, progress_bar=sub_pbar)
+                    result = self.generate_notes(url, progress_bar=sub_pbar, note_style=note_style)
                     results.append({
                         "url": url,
                         "success": result is not None,
@@ -238,10 +238,19 @@ class VideoNotesGenerator:
         
         return results
     
-    def _format_full_notes(self, video_info, notes_content):
+    def _format_full_notes(self, video_info, notes_content, note_style="general"):
         """格式化完整笔记"""
         duration_min = int(video_info["duration"] // 60)
         duration_sec = int(video_info["duration"] % 60)
+        
+        style_names = {
+            "general": "通用笔记",
+            "reference": "资料整理",
+            "tutorial": "项目教程",
+            "summary": "快速摘要",
+            "technical": "技术深度"
+        }
+        style_name = style_names.get(note_style, "通用笔记")
         
         notes = f"""# {video_info['title']}
 
@@ -250,6 +259,7 @@ class VideoNotesGenerator:
 - **UP主/作者：** {video_info['uploader']}
 - **时长：** {duration_min:02d}:{duration_sec:02d}
 - **视频地址：** {video_info['url']}
+- **笔记类型：** {style_name}
 - **生成时间：** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
 
 ## 📝 视频简介
@@ -289,6 +299,10 @@ def main():
     parser.add_argument('--whisper', action='store_true', help='使用 Whisper 生成字幕')
     parser.add_argument('--config', default='config.json', help='配置文件路径')
     parser.add_argument('--batch', help='从文件批量处理（每行一个链接）')
+    parser.add_argument('--style', 
+                        choices=['general', 'reference', 'tutorial', 'summary', 'technical'],
+                        default='general',
+                        help='笔记风格: general(通用), reference(资料整理), tutorial(项目教程), summary(快速摘要), technical(技术深度)')
     
     args = parser.parse_args()
     
@@ -300,11 +314,21 @@ def main():
         generator.config['use_whisper'] = True
     
     try:
+        # 显示笔记风格
+        style_names = {
+            "general": "通用笔记",
+            "reference": "资料整理",
+            "tutorial": "项目教程",
+            "summary": "快速摘要",
+            "technical": "技术深度"
+        }
+        print(f"\n📝 笔记风格: {style_names[args.style]}\n")
+        
         # 批量处理模式
         if args.batch:
             urls = load_urls_from_file(args.batch)
             print(f"\n📋 从文件加载了 {len(urls)} 个视频链接\n")
-            results = generator.generate_notes_batch(urls)
+            results = generator.generate_notes_batch(urls, note_style=args.style)
             
             # 显示结果
             print("\n" + "="*70)
@@ -324,7 +348,7 @@ def main():
         # 多个链接模式
         elif len(args.urls) > 1:
             print(f"\n📋 处理 {len(args.urls)} 个视频\n")
-            results = generator.generate_notes_batch(args.urls)
+            results = generator.generate_notes_batch(args.urls, note_style=args.style)
             
             success_count = sum(1 for r in results if r["success"])
             print(f"\n总计: {success_count}/{len(results)} 成功")
@@ -336,7 +360,7 @@ def main():
             print(f"\n🚀 开始生成视频笔记\n")
             
             with tqdm(total=100, desc="处理进度", unit="%") as pbar:
-                output_path = generator.generate_notes(args.urls[0], args.output, pbar)
+                output_path = generator.generate_notes(args.urls[0], args.output, pbar, note_style=args.style)
             
             if output_path:
                 print(f"\n🎉 成功！笔记已保存到: {output_path}")
